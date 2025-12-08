@@ -172,162 +172,150 @@
   </div>
 
   <script>
-    const steps = [
-      { id: "decision",      label: "Decision",           question: "What do you need help deciding?" },
-      { id: "long_upside",   label: "Long-term upside",   question: "Long-term upside: How big is the potential benefit 1+ years from now?" },
-      { id: "short_upside",  label: "Short-term upside",  question: "Short-term upside: Does this give you meaningful gain in the next months?" },
-      { id: "risk",          label: "Risk / downside",    question: "Risk / downside: If it goes wrong, how bad is the damage?" },
-      { id: "reversibility", label: "Reversibility",      question: "Reversibility: How easy is it to undo or change course?" },
-      { id: "identity",      label: "Identity alignment", question: "Identity alignment: Does this feel like the kind of move future-you would be proud of?" }
-    ];
+const OPENAI_API_KEY = "sk-proj-PASTE_YOUR_KEY_HERE";
 
-    let currentStep = 0;
-    const answers = {};
+const steps = [
+  { id: "decision",      label: "Decision",           question: "What do you need help deciding?" },
+  { id: "long_upside",   label: "Long-term upside",   question: "Long-term upside: How big is the potential benefit 1+ years from now?" },
+  { id: "short_upside",  label: "Short-term upside",  question: "Short-term upside: Does this give you meaningful gain in the next months?" },
+  { id: "risk",          label: "Risk / downside",    question: "Risk / downside: If it goes wrong, how bad is the damage?" },
+  { id: "reversibility", label: "Reversibility",      question: "Reversibility: How easy is it to undo or change course?" },
+  { id: "identity",      label: "Identity alignment", question: "Identity alignment: Does this feel like the kind of move future-you would be proud of?" }
+];
 
-    const chatEl  = document.getElementById("chat");
-    const inputEl = document.getElementById("userInput");
-    const formEl  = document.getElementById("inputForm");
-    const sendBtn = document.getElementById("sendBtn");
+let currentStep = 0;
+const answers = {};
 
-    function addMessage(text, role) {
-      const msg = document.createElement("div");
-      msg.className = "msg " + role;
-      const bubble = document.createElement("div");
-      bubble.className = "bubble";
-      bubble.textContent = text;
-      msg.appendChild(bubble);
-      chatEl.appendChild(msg);
-      chatEl.scrollTop = chatEl.scrollHeight;
-    }
+const chatEl  = document.getElementById("chat");
+const inputEl = document.getElementById("userInput");
+const formEl  = document.getElementById("inputForm");
+const sendBtn = document.getElementById("sendBtn");
 
-    function askCurrentQuestion() {
-      const step = steps[currentStep];
-      addMessage(step.question, "ai");
-    }
+function addMessage(text, role) {
+  const msg = document.createElement("div");
+  msg.className = "msg " + role;
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = text;
+  msg.appendChild(bubble);
+  chatEl.appendChild(msg);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
 
-    function isGreeting(text) {
-      return /^(hi|hey|hello)\b/i.test(text);
-    }
+function askCurrentQuestion() {
+  const step = steps[currentStep];
+  addMessage(step.question, "ai");
+}
 
-    // IMPORTANT: frontend now calls your backend, not OpenAI directly
-    async function callSpesBackend(summaryPrompt) {
-      const res = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ summaryPrompt })
-      });
+function isGreeting(text) {
+  return /^(hi|hey|hello)\b/i.test(text);
+}
 
-      if (!res.ok) {
-        const body = await res.text();
-        throw new Error("HTTP " + res.status + ": " + body);
-      }
+function buildSummaryPrompt() {
+  const lines = [];
+  steps.forEach((step) => {
+    lines.push(step.label + ":");
+    lines.push(answers[step.id] || "(no answer)");
+    lines.push("");
+  });
 
-      const data = await res.json();
-      return data.output || "Model returned no text.";
-    }
-
-    function buildSummaryPrompt() {
-      const lines = [];
-      steps.forEach((step) => {
-        lines.push(step.label + ":");
-        lines.push(answers[step.id] || "(no answer)");
-        lines.push("");
-      });
-
-      return `
+  return `
 Here is what the user wrote about one decision:
 
 ${lines.join("\n")}
 
 Using ONLY this information:
 
-1. Start with 2–3 short sentences that mirror what this decision is really about
-   in plain language, as if you are summarizing their internal conflict.
-
-2. For each axis, reflect tensions instead of giving advice:
-   - Long-term upside
-   - Short-term upside
-   - Risk / downside
-   - Reversibility
-   - Identity alignment
-
-   For each axis, write 2 bullet points:
-   • what this decision could unlock
-   • what could go wrong / what they are trading off
-
-3. Do *not* say "You should do X".
-   Instead, end with exactly ONE focusing question that forces them to choose,
-   like:
-   "The real choice is between X and Y. Which tradeoff are you actually willing to live with?"
-
-Tone: concise, concrete, slightly blunt but warm. No generic self-help lines.
-Talk directly to "you".
+1. Start with 2–3 short sentences summarizing what the decision is really about.
+2. For each axis (long-term upside, short-term upside, risk, reversibility, identity), write 2 bullet points:
+   • what this decision could unlock  
+   • what could go wrong / the tradeoff  
+3. Do not give advice.  
+4. End with exactly ONE focusing question: "The real choice is between X and Y. Which tradeoff are you willing to live with?"
 `;
+}
+
+async function callOpenAI(summaryPrompt) {
+  const res = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + OPENAI_API_KEY
+    },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      input: summaryPrompt
+    })
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error("HTTP " + res.status + ": " + text);
+  }
+
+  const data = await res.json();
+  return data.output[0].content[0].text;
+}
+
+async function finishAndCallAI() {
+  sendBtn.disabled = true;
+  inputEl.disabled = true;
+  addMessage("Okay, let me think this through with you…", "ai");
+
+  try {
+    const prompt = buildSummaryPrompt();
+    const reply = await callOpenAI(prompt);
+    addMessage(reply, "ai");
+  } catch (e) {
+    addMessage("AI error: " + e.message, "ai");
+  } finally {
+    sendBtn.disabled = false;
+    inputEl.disabled = false;
+    inputEl.placeholder = "If you want, you can start another decision in this same chat.";
+    currentStep = steps.length;
+  }
+}
+
+formEl.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = inputEl.value.trim();
+  if (!text) return;
+
+  addMessage(text, "user");
+  inputEl.value = "";
+
+  if (currentStep === 0 && !answers.decision) {
+    if (isGreeting(text)) {
+      addMessage("Hi there—ready to make a decision? Tell me what you're deciding or say 'yes' to start.", "ai");
+      return;
     }
-
-    async function finishAndCallAI() {
-      sendBtn.disabled = true;
-      inputEl.disabled = true;
-      addMessage("Okay, let me think this through with you…", "ai");
-
-      try {
-        const prompt = buildSummaryPrompt();
-        const reply = await callSpesBackend(prompt);
-        addMessage(reply, "ai");
-      } catch (e) {
-        addMessage("AI error: " + e.message, "ai");
-      } finally {
-        sendBtn.disabled = false;
-        inputEl.disabled = false;
-        inputEl.placeholder =
-          "If you want, you can start another decision in this same chat.";
-        currentStep = steps.length;
-      }
+    if (/^(yes|yeah|yep|sure)$/i.test(text)) {
+      addMessage("Great. What do you need help deciding?", "ai");
+      return;
     }
+    answers.decision = text;
+    currentStep = 1;
+    addMessage("Got it. Let's unpack it together.", "ai");
+    askCurrentQuestion();
+    return;
+  }
 
-    formEl.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const text = inputEl.value.trim();
-      if (!text) return;
+  if (currentStep < steps.length) {
+    const step = steps[currentStep];
+    answers[step.id] = text;
+    currentStep++;
+  }
 
-      addMessage(text, "user");
-      inputEl.value = "";
+  if (currentStep < steps.length) {
+    askCurrentQuestion();
+  } else if (currentStep === steps.length) {
+    await finishAndCallAI();
+  }
+});
 
-      if (currentStep === 0 && !answers.decision) {
-        if (isGreeting(text)) {
-          addMessage("Hi there—ready to make a decision? Tell me what you're deciding or say 'yes' to start.", "ai");
-          return;
-        }
-        if (/^(yes|yeah|yep|sure)$/i.test(text)) {
-          addMessage("Great. What do you need help deciding?", "ai");
-          return;
-        }
-        answers.decision = text;
-        currentStep = 1;
-        addMessage("Got it. Let's unpack it together.", "ai");
-        askCurrentQuestion();
-        return;
-      }
-
-      if (currentStep < steps.length) {
-        const step = steps[currentStep];
-        answers[step.id] = text;
-        currentStep++;
-      }
-
-      if (currentStep < steps.length) {
-        askCurrentQuestion();
-      } else if (currentStep === steps.length) {
-        await finishAndCallAI();
-      }
-    });
-
-    addMessage(
-      "Welcome to Spes, I am here to help you make better decisions.",
-      "ai"
-    );
-    inputEl.focus();
-  </script>
+addMessage("Welcome to Spes, I am here to help you make better decisions.", "ai");
+inputEl.focus();
+</script>
 
      
 </body>
