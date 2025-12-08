@@ -154,12 +154,8 @@
 </head>
 <body>
   <div class="app">
- 
-<h1>Spes 2.0</h1>
-    <div class="subtitle">Make a better
-       
-        
-      decision for your future self</div>
+    <h1>Spes 2.0</h1>
+    <div class="subtitle">Make a better decision for your future self</div>
     <small>Answer a few questions. At the end, Spes will reflect the trade-offs back to you.</small>
 
     <div id="chat"></div>
@@ -176,49 +172,21 @@
   </div>
 
   <script>
-    // === 1) PUT YOUR OPENAI API KEY HERE (ONLY FOR LOCAL TESTING) ===
-    const OPENAI_API_KEY = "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";
-
-    // === 2) Fixed question sequence ===
     const steps = [
-      {
-        id: "decision",
-        label: "Decision",
-        question: "What do you need help deciding?"
-      },
-      {
-        id: "long_upside",
-        label: "Long-term upside",
-        question: "Long-term upside: How big is the potential benefit 1+ years from now?"
-      },
-      {
-        id: "short_upside",
-        label: "Short-term upside",
-        question: "Short-term upside: Does this give you meaningful gain in the next months?"
-      },
-      {
-        id: "risk",
-        label: "Risk / downside",
-        question: "Risk / downside: If it goes wrong, how bad is the damage?"
-      },
-      {
-        id: "reversibility",
-        label: "Reversibility",
-        question: "Reversibility: How easy is it to undo or change course?"
-      },
-      {
-        id: "identity",
-        label: "Identity alignment",
-        question: "Identity alignment: Does this feel like the kind of move future-you would be proud of?"
-      }
+      { id: "decision",      label: "Decision",           question: "What do you need help deciding?" },
+      { id: "long_upside",   label: "Long-term upside",   question: "Long-term upside: How big is the potential benefit 1+ years from now?" },
+      { id: "short_upside",  label: "Short-term upside",  question: "Short-term upside: Does this give you meaningful gain in the next months?" },
+      { id: "risk",          label: "Risk / downside",    question: "Risk / downside: If it goes wrong, how bad is the damage?" },
+      { id: "reversibility", label: "Reversibility",      question: "Reversibility: How easy is it to undo or change course?" },
+      { id: "identity",      label: "Identity alignment", question: "Identity alignment: Does this feel like the kind of move future-you would be proud of?" }
     ];
 
     let currentStep = 0;
     const answers = {};
 
-    const chatEl = document.getElementById("chat");
+    const chatEl  = document.getElementById("chat");
     const inputEl = document.getElementById("userInput");
-    const formEl = document.getElementById("inputForm");
+    const formEl  = document.getElementById("inputForm");
     const sendBtn = document.getElementById("sendBtn");
 
     function addMessage(text, role) {
@@ -241,48 +209,20 @@
       return /^(hi|hey|hello)\b/i.test(text);
     }
 
-    // === 3) Call OpenAI Chat Completions ===
-    async function callOpenAI(summaryPrompt) {
-      try {
-        const res = await fetch("https://api.openai.com/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + OPENAI_API_KEY
-          },
-          body: JSON.stringify({
-            model: "gpt-4o-mini",
-            messages: [
-              {
-                role: "system",
-                content:
-                  "You are Spes, a calm, sharp decision coach. " +
-                  "You never give direct advice; you surface tradeoffs and ask one focusing question at the end."
-              },
-              {
-                role: "user",
-                content: summaryPrompt
-              }
-            ]
-          })
-        });
+    async function callSpesBackend(summaryPrompt) {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ summaryPrompt })
+      });
 
-        if (!res.ok) {
-          const textBody = await res.text();
-          throw new Error("HTTP " + res.status + ": " + textBody);
-        }
-
-        const data = await res.json();
-        const text =
-          data.choices &&
-          data.choices[0] &&
-          data.choices[0].message &&
-          data.choices[0].message.content;
-
-        return text || "Model returned no text.";
-      } catch (err) {
-        throw new Error("Network or API error: " + err.message);
+      if (!res.ok) {
+        const body = await res.text();
+        throw new Error("HTTP " + res.status + ": " + body);
       }
+
+      const data = await res.json();
+      return data.output || "Model returned no text.";
     }
 
     function buildSummaryPrompt() {
@@ -331,7 +271,7 @@ Talk directly to "you".
 
       try {
         const prompt = buildSummaryPrompt();
-        const reply = await callOpenAI(prompt);
+        const reply = await callSpesBackend(prompt);
         addMessage(reply, "ai");
       } catch (e) {
         addMessage("AI error: " + e.message, "ai");
@@ -352,20 +292,15 @@ Talk directly to "you".
       addMessage(text, "user");
       inputEl.value = "";
 
-      // Adaptive opening: handle greetings before the flow starts
       if (currentStep === 0 && !answers.decision) {
         if (isGreeting(text)) {
           addMessage("Hi there—ready to make a decision? Tell me what you're deciding or say 'yes' to start.", "ai");
           return;
         }
-
-        // If the user gives a short confirmation, prompt for the decision
         if (/^(yes|yeah|yep|sure)$/i.test(text)) {
           addMessage("Great. What do you need help deciding?", "ai");
           return;
         }
-
-        // Treat first substantial input as the decision
         answers.decision = text;
         currentStep = 1;
         addMessage("Got it. Let's unpack it together.", "ai");
@@ -373,7 +308,6 @@ Talk directly to "you".
         return;
       }
 
-      // Continue through the question sequence
       if (currentStep < steps.length) {
         const step = steps[currentStep];
         answers[step.id] = text;
@@ -387,7 +321,6 @@ Talk directly to "you".
       }
     });
 
-    // Initial greeting (no automatic first question)
     addMessage(
       "Welcome to Spes, I am here to help you make better decisions.",
       "ai"
@@ -396,4 +329,3 @@ Talk directly to "you".
   </script>
 </body>
 </html>
-
