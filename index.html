@@ -2,219 +2,398 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Spes — Decision Clarity Tool</title>
+  <title>Spes – Decision Chat</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>
     * { box-sizing: border-box; }
+    :root {
+      --bg: #f6f3ea;
+      --panel: #ffffff;
+      --text: #0f172a;
+      --muted: #6b7280;
+      --ai: #eef2f7;
+      --user: #2563eb;
+    }
     body {
       margin: 0;
       padding: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #050509;
-      color: #f5f5f5;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 20% 20%, #f9f6ef, #f2ecdf 50%, #ece3d5 100%);
+      color: var(--text);
       display: flex;
       justify-content: center;
-      align-items: flex-start;
       min-height: 100vh;
     }
-    .wrapper {
+    .app {
       width: 100%;
-      max-width: 760px;
-      padding: 32px 16px 48px;
+      max-width: 880px;
+      padding: 28px 18px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
     h1 {
-      margin: 0 0 8px;
       font-size: 28px;
-      letter-spacing: 0.04em;
+      margin: 0 0 4px;
+      letter-spacing: -0.01em;
+      font-weight: 800;
+    }
+    .subtitle {
+      font-size: 16px;
+      color: var(--muted);
+      margin: 0 0 2px;
     }
     .tagline {
-      margin-bottom: 24px;
-      color: #bbbbc7;
-      font-size: 14px;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
     }
-    label {
-      display: block;
-      font-size: 14px;
-      margin: 12px 0 4px;
+    #chat {
+      margin-top: 6px;
+      padding: 18px 16px;
+      border-radius: 18px;
+      background: var(--panel);
+      border: 1px solid #e5e7eb;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+      height: min(70vh, 620px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
-    textarea {
-      width: 100%;
-      min-height: 90px;
+    .msg {
+      display: flex;
+      gap: 10px;
+    }
+    .msg.ai { justify-content: flex-start; }
+    .msg.user { justify-content: flex-end; }
+    .bubble {
+      max-width: 80%;
       padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid #2f2f3a;
-      background: #0b0b12;
-      color: #f5f5f5;
-      font-size: 14px;
-      resize: vertical;
+      border-radius: 16px;
+      font-size: 15px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      border: 1px solid #e5e7eb;
     }
-    select {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid #2f2f3a;
-      background: #0b0b12;
-      color: #f5f5f5;
-      font-size: 14px;
+    .msg.ai .bubble {
+      background: var(--ai);
+      color: var(--text);
     }
-    .hint {
-      font-size: 11px;
-      color: #8e8ea0;
-      margin-bottom: 4px;
+    .msg.user .bubble {
+      background: var(--user);
+      color: #f8fafc;
+      border-radius: 16px 16px 6px 16px;
+      border: none;
+    }
+    .input-row {
+      position: sticky;
+      bottom: 0;
+      display: flex;
+      gap: 10px;
+      padding: 12px 10px;
+      background: rgba(246, 243, 234, 0.85);
+      backdrop-filter: blur(6px);
+      border-radius: 999px;
+      border: 1px solid #e5e7eb;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+    }
+    #userInput {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 999px;
+      border: 1px solid #d1d5db;
+      background: #ffffff;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    #userInput:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
     }
     button {
-      margin-top: 20px;
-      padding: 10px 20px;
-      border-radius: 999px;
       border: none;
-      background: linear-gradient(135deg, #f72585, #7209b7);
-      color: #fdfdfd;
+      border-radius: 999px;
+      padding: 12px 18px;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #f8fafc;
+      white-space: nowrap;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.25);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.2s;
     }
-    button:hover {
-      opacity: 0.93;
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 32px rgba(37, 99, 235, 0.3);
     }
-    .output {
-      margin-top: 28px;
-      padding: 16px 14px;
-      border-radius: 12px;
-      border: 1px solid #2f2f3a;
-      background: #05050c;
-      min-height: 80px;
-      white-space: pre-wrap;
-      font-size: 14px;
+    button:disabled {
+      opacity: 0.7;
+      cursor: default;
+      box-shadow: none;
     }
-    .pill {
-      display: inline-block;
-      padding: 2px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      margin-right: 6px;
-      margin-bottom: 6px;
+    small {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      max-width: 640px;
+      line-height: 1.5;
     }
-    .pill-go { background: rgba(46, 204, 113, 0.1); color: #2ecc71; border: 1px solid #2ecc71; }
-    .pill-wait { background: rgba(241, 196, 15, 0.08); color: #f1c40f; border: 1px solid #f1c40f; }
-    .pill-revise { background: rgba(231, 76, 60, 0.08); color: #e74c3c; border: 1px solid #e74c3c; }
+    @media (max-width: 600px) {
+      h1 { font-size: 24px; }
+      #chat { height: 62vh; padding: 14px 12px; }
+      .bubble { max-width: 90%; font-size: 14px; }
+      .input-row { padding: 10px 8px; }
+      #userInput { font-size: 14px; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrapper">
-    <h1>Spes</h1>
-    <div class="tagline">You don’t need answers — you need clarity. Type a decision, Spes reflects it back.</div>
+  <div class="app">
+ 
+<h1>Spes 2.0</h1>
+    <div class="subtitle">Make a better
+       
+        
+      decision for your future self</div>
+    <small>Answer a few questions. At the end, Spes will reflect the trade-offs back to you.</small>
 
-    <label for="decision">What decision are you facing?</label>
-    <textarea id="decision" placeholder="Example: Should I move to another city next year?"></textarea>
+    <div id="chat"></div>
 
-    <div style="margin-top:18px; font-size:13px; color:#bbbbc7;">Rate these 1–5 (1 = very low, 5 = very high)</div>
-
-    <label for="longTerm">Long-term upside</label>
-    <div class="hint">How big is the potential benefit 1+ years from now?</div>
-    <select id="longTerm">
-      <option value="1">1 — Almost no long-term upside</option>
-      <option value="2">2 — Small upside</option>
-      <option value="3" selected>3 — Moderate upside</option>
-      <option value="4">4 — High upside</option>
-      <option value="5">5 — Huge upside</option>
-    </select>
-
-    <label for="reward">Short-term upside</label>
-    <div class="hint">Does this give you meaningful gain in the next months?</div>
-    <select id="reward">
-      <option value="1">1 — Almost none</option>
-      <option value="2">2 — Small</option>
-      <option value="3" selected>3 — Moderate</option>
-      <option value="4">4 — Strong</option>
-      <option value="5">5 — Very strong</option>
-    </select>
-
-    <label for="risk">Risk / downside</label>
-    <div class="hint">If it goes wrong, how bad is the damage?</div>
-    <select id="risk">
-      <option value="1">1 — Very low risk</option>
-      <option value="2">2 — Low</option>
-      <option value="3" selected>3 — Medium</option>
-      <option value="4">4 — High</option>
-      <option value="5">5 — Very high / painful</option>
-    </select>
-
-    <label for="reversible">Reversibility</label>
-    <div class="hint">How easy is it to undo or change course?</div>
-    <select id="reversible">
-      <option value="1">1 — Almost impossible to undo</option>
-      <option value="2">2 — Hard</option>
-      <option value="3" selected>3 — Possible with cost</option>
-      <option value="4">4 — Quite easy</option>
-      <option value="5">5 — Very easy to reverse</option>
-    </select>
-
-    <label for="identity">Identity alignment</label>
-    <div class="hint">Does this feel like the kind of move future-you would be proud of?</div>
-    <select id="identity">
-      <option value="1">1 — Not me at all</option>
-      <option value="2">2 — Weakly aligned</option>
-      <option value="3" selected>3 — Neutral</option>
-      <option value="4">4 — Strongly aligned</option>
-      <option value="5">5 — This is exactly who I want to be</option>
-    </select>
-
-    <button onclick="runSpes()">Run Spes Map</button>
-
-    <div id="output" class="output"></div>
+    <form id="inputForm" class="input-row">
+      <input
+        id="userInput"
+        type="text"
+        autocomplete="off"
+        placeholder="Type your answer and press Enter…"
+      />
+      <button id="sendBtn" type="submit">Send</button>
+    </form>
   </div>
 
   <script>
-    function runSpes() {
-      const decisionText = document.getElementById("decision").value.trim();
-      const longTerm = Number(document.getElementById("longTerm").value);
-      const reward = Number(document.getElementById("reward").value);
-      const risk = Number(document.getElementById("risk").value);
-      const reversible = Number(document.getElementById("reversible").value);
-      const identity = Number(document.getElementById("identity").value);
+    // === 1) PUT YOUR OPENAI API KEY HERE (ONLY FOR LOCAL TESTING) ===
+    const OPENAI_API_KEY = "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";
 
-      if (!decisionText) {
-        document.getElementById("output").innerText = "Type a decision first.";
+    // === 2) Fixed question sequence ===
+    const steps = [
+      {
+        id: "decision",
+        label: "Decision",
+        question: "What do you need help deciding?"
+      },
+      {
+        id: "long_upside",
+        label: "Long-term upside",
+        question: "Long-term upside: How big is the potential benefit 1+ years from now?"
+      },
+      {
+        id: "short_upside",
+        label: "Short-term upside",
+        question: "Short-term upside: Does this give you meaningful gain in the next months?"
+      },
+      {
+        id: "risk",
+        label: "Risk / downside",
+        question: "Risk / downside: If it goes wrong, how bad is the damage?"
+      },
+      {
+        id: "reversibility",
+        label: "Reversibility",
+        question: "Reversibility: How easy is it to undo or change course?"
+      },
+      {
+        id: "identity",
+        label: "Identity alignment",
+        question: "Identity alignment: Does this feel like the kind of move future-you would be proud of?"
+      }
+    ];
+
+    let currentStep = 0;
+    const answers = {};
+
+    const chatEl = document.getElementById("chat");
+    const inputEl = document.getElementById("userInput");
+    const formEl = document.getElementById("inputForm");
+    const sendBtn = document.getElementById("sendBtn");
+
+    function addMessage(text, role) {
+      const msg = document.createElement("div");
+      msg.className = "msg " + role;
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+      msg.appendChild(bubble);
+      chatEl.appendChild(msg);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function askCurrentQuestion() {
+      const step = steps[currentStep];
+      addMessage(step.question, "ai");
+    }
+
+    function isGreeting(text) {
+      return /^(hi|hey|hello)\b/i.test(text);
+    }
+
+    // === 3) Call OpenAI Chat Completions ===
+    async function callOpenAI(summaryPrompt) {
+      try {
+        const res = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + OPENAI_API_KEY
+          },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            messages: [
+              {
+                role: "system",
+                content:
+                  "You are Spes, a calm, sharp decision coach. " +
+                  "You never give direct advice; you surface tradeoffs and ask one focusing question at the end."
+              },
+              {
+                role: "user",
+                content: summaryPrompt
+              }
+            ]
+          })
+        });
+
+        if (!res.ok) {
+          const textBody = await res.text();
+          throw new Error("HTTP " + res.status + ": " + textBody);
+        }
+
+        const data = await res.json();
+        const text =
+          data.choices &&
+          data.choices[0] &&
+          data.choices[0].message &&
+          data.choices[0].message.content;
+
+        return text || "Model returned no text.";
+      } catch (err) {
+        throw new Error("Network or API error: " + err.message);
+      }
+    }
+
+    function buildSummaryPrompt() {
+      const lines = [];
+      steps.forEach((step) => {
+        lines.push(step.label + ":");
+        lines.push(answers[step.id] || "(no answer)");
+        lines.push("");
+      });
+
+      return `
+Here is what the user wrote about one decision:
+
+${lines.join("\n")}
+
+Using ONLY this information:
+
+1. Start with 2–3 short sentences that mirror what this decision is really about
+   in plain language, as if you are summarizing their internal conflict.
+
+2. For each axis, reflect tensions instead of giving advice:
+   - Long-term upside
+   - Short-term upside
+   - Risk / downside
+   - Reversibility
+   - Identity alignment
+
+   For each axis, write 2 bullet points:
+   • what this decision could unlock
+   • what could go wrong / what they are trading off
+
+3. Do *not* say "You should do X".
+   Instead, end with exactly ONE focusing question that forces them to choose,
+   like:
+   "The real choice is between X and Y. Which tradeoff are you actually willing to live with?"
+
+Tone: concise, concrete, slightly blunt but warm. No generic self-help lines.
+Talk directly to "you".
+`;
+    }
+
+    async function finishAndCallAI() {
+      sendBtn.disabled = true;
+      inputEl.disabled = true;
+      addMessage("Okay, let me think this through with you…", "ai");
+
+      try {
+        const prompt = buildSummaryPrompt();
+        const reply = await callOpenAI(prompt);
+        addMessage(reply, "ai");
+      } catch (e) {
+        addMessage("AI error: " + e.message, "ai");
+      } finally {
+        sendBtn.disabled = false;
+        inputEl.disabled = false;
+        inputEl.placeholder =
+          "If you want, you can start another decision in this same chat.";
+        currentStep = steps.length;
+      }
+    }
+
+    formEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = inputEl.value.trim();
+      if (!text) return;
+
+      addMessage(text, "user");
+      inputEl.value = "";
+
+      // Adaptive opening: handle greetings before the flow starts
+      if (currentStep === 0 && !answers.decision) {
+        if (isGreeting(text)) {
+          addMessage("Hi there—ready to make a decision? Tell me what you're deciding or say 'yes' to start.", "ai");
+          return;
+        }
+
+        // If the user gives a short confirmation, prompt for the decision
+        if (/^(yes|yeah|yep|sure)$/i.test(text)) {
+          addMessage("Great. What do you need help deciding?", "ai");
+          return;
+        }
+
+        // Treat first substantial input as the decision
+        answers.decision = text;
+        currentStep = 1;
+        addMessage("Got it. Let's unpack it together.", "ai");
+        askCurrentQuestion();
         return;
       }
 
-      // Basit skor sistemi
-      const score = longTerm * 3 + reward * 2 + identity * 3 + reversible * 2 - risk * 3;
-
-      let label, pillClass, summary;
-
-      if (score >= 30) {
-        label = "GO";
-        pillClass = "pill pill-go";
-        summary = "The upside and identity alignment outweigh the risks.\nMove forward — but define a small, low-risk first step.";
-      } else if (score >= 18) {
-        label = "WAIT";
-        pillClass = "pill pill-wait";
-        summary = "There is potential here, but your risk or misalignment scores aren’t trivial.\nPause, gather more information, or reduce downside before committing.";
-      } else {
-        label = "REVISE";
-        pillClass = "pill pill-revise";
-        summary = "As you rated it, this decision is either too risky, too irreversible, or not really aligned with who you want to become.\nChange the design of the move before you take it.";
+      // Continue through the question sequence
+      if (currentStep < steps.length) {
+        const step = steps[currentStep];
+        answers[step.id] = text;
+        currentStep++;
       }
 
-      const tinyStep = computeTinyStep(decisionText, reversible);
-
-      const output =
-        `<span class="${pillClass}">${label}</span>\n\n` +
-        `Decision: ${decisionText}\n\n` +
-        `Score: ${score.toFixed(1)} (Long-term: ${longTerm}, Reward: ${reward}, Risk: ${risk}, Reversible: ${reversible}, Identity: ${identity})\n\n` +
-        summary +
-        `\n\nFirst tiny step:\n${tinyStep}`;
-
-      document.getElementById("output").innerHTML = output;
-    }
-
-    function computeTinyStep(decisionText, reversible) {
-      if (reversible >= 4) {
-        return "Turn this into a 7–14 day experiment instead of a permanent decision. Set clear start/end dates and what you’ll measure.";
-      } else {
-        return "Ask: “What information am I missing?” and talk to 1–2 people who already made a similar move. Take notes before acting.";
+      if (currentStep < steps.length) {
+        askCurrentQuestion();
+      } else if (currentStep === steps.length) {
+        await finishAndCallAI();
       }
-    }
+    });
+
+    // Initial greeting (no automatic first question)
+    addMessage(
+      "Welcome to Spes, I am here to help you make better decisions.",
+      "ai"
+    );
+    inputEl.focus();
   </script>
 </body>
 </html>
+
