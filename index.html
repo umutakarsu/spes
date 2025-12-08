@@ -209,6 +209,7 @@
       return /^(hi|hey|hello)\b/i.test(text);
     }
 
+    // IMPORTANT: frontend now calls your backend, not OpenAI directly
     async function callSpesBackend(summaryPrompt) {
       const res = await fetch("/api/generate", {
         method: "POST",
@@ -327,5 +328,7 @@ Talk directly to "you".
     );
     inputEl.focus();
   </script>
+
+     
 </body>
 </html>
